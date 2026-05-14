@@ -1,0 +1,1636 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GymControl">
+<meta name="theme-color" content="#0d0d0f">
+<meta name="description" content="Panel de control de pagos para gimnasios">
+<link rel="manifest" href="data:application/manifest+json,{%22name%22:%22GymControl%20-%20Panel%20de%20Pagos%22,%22short_name%22:%22GymControl%22,%22start_url%22:%22./%22,%22display%22:%22standalone%22,%22background_color%22:%22%230d0d0f%22,%22theme_color%22:%22%23e8ff47%22,%22scope%22:%22./%22,%22icons%22:[{%22src%22:%22data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%230d0d0f' width='192' height='192'/><text x='50%' y='50%' font-size='100' font-weight='bold' fill='%23e8ff47' text-anchor='middle' dominant-baseline='central'>GC</text></svg>%22,%22sizes%22:%22192x192%22,%22type%22:%22image/svg+xml%22,%22purpose%22:%22any%22}]}">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%230d0d0f' width='100' height='100'/><text x='50' y='50' font-size='60' font-weight='bold' fill='%23e8ff47' text-anchor='middle' dominant-baseline='central'>💪</text></svg>">
+<title>GymControl — Panel de Pagos</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+:root {
+--bg: #0d0d0f;
+--surface: #161619;
+--card: #1e1e23;
+--border: #2a2a32;
+--accent: #e8ff47;
+--accent2: #ff4757;
+--accent3: #47c8ff;
+--text: #f0f0f5;
+--muted: #7a7a8c;
+--paid: #22c55e;
+--pending: #f59e0b;
+--overdue: #ef4444;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+font-family: 'DM Sans', sans-serif;
+background: var(--bg);
+color: var(--text);
+min-height: 100vh;
+overflow-x: hidden;
+-webkit-user-select: none;
+-webkit-touch-callout: none;
+}
+
+/* ────── INSTALL PROMPT ────── */
+.install-banner {
+display: none;
+position: sticky;
+top: 0;
+background: linear-gradient(135deg, var(--accent), #d4e927);
+padding: 12px 16px;
+border-radius: 0 0 12px 12px;
+z-index: 50;
+align-items: center;
+justify-content: space-between;
+gap: 12px;
+box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+.install-banner.visible {
+display: flex;
+}
+.install-text {
+color: #000;
+font-weight: 600;
+font-size: 0.9rem;
+flex: 1;
+}
+.install-btn {
+background: #000;
+color: var(--accent);
+border: none;
+padding: 8px 16px;
+border-radius: 8px;
+font-weight: 600;
+cursor: pointer;
+font-size: 0.8rem;
+}
+.install-btn:hover {
+opacity: 0.9;
+}
+.install-close {
+background: transparent;
+border: none;
+color: #000;
+font-size: 1.2rem;
+cursor: pointer;
+padding: 0;
+width: 24px;
+height: 24px;
+display: flex;
+align-items: center;
+justify-content: center;
+}
+
+/* ────── SIDEBAR ────── */
+.sidebar {
+position: fixed; left: 0; top: 0; bottom: 0; width: 220px;
+background: var(--surface);
+border-right: 1px solid var(--border);
+display: flex; flex-direction: column;
+z-index: 100;
+transition: transform 0.3s ease;
+}
+
+.logo {
+padding: 28px 24px 20px;
+border-bottom: 1px solid var(--border);
+}
+.logo h1 {
+font-family: 'Bebas Neue', sans-serif;
+font-size: 2rem; letter-spacing: 2px;
+color: var(--accent);
+line-height: 1;
+}
+.logo p { font-size: 0.7rem; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+
+.nav { padding: 16px 12px; flex: 1; }
+.nav-btn {
+width: 100%; padding: 12px 14px;
+border: none; background: none; color: var(--muted);
+font-family: 'DM Sans', sans-serif; font-size: 0.85rem; font-weight: 500;
+text-align: left; cursor: pointer; border-radius: 10px;
+display: flex; align-items: center; gap: 10px;
+transition: all 0.2s; margin-bottom: 4px;
+}
+.nav-btn:hover { background: var(--card); color: var(--text); }
+.nav-btn.active { background: var(--accent); color: #000; font-weight: 600; }
+.nav-btn .icon { font-size: 1.1rem; width: 20px; text-align: center; }
+
+.sidebar-footer {
+padding: 16px; border-top: 1px solid var(--border);
+}
+.month-badge {
+background: var(--card); border-radius: 10px; padding: 12px;
+font-size: 0.75rem; color: var(--muted); text-align: center;
+}
+.month-badge strong { display: block; color: var(--text); font-size: 1rem; margin-top: 2px; }
+
+.notification-badge {
+position: absolute; top: 8px; right: 8px;
+background: var(--overdue); color: white;
+width: 20px; height: 20px; border-radius: 50%;
+display: flex; align-items: center; justify-content: center;
+font-size: 0.7rem; font-weight: 700;
+}
+
+.menu-toggle {
+display: none;
+position: fixed; top: 16px; left: 16px; z-index: 110;
+background: var(--card); border: 1px solid var(--border);
+border-radius: 10px; width: 44px; height: 44px;
+align-items: center; justify-content: center;
+cursor: pointer; font-size: 1.3rem; color: var(--accent);
+}
+
+/* ────── MAIN ────── */
+.main { margin-left: 220px; padding: 32px; min-height: 100vh; }
+
+/* ────── VIEWS ────── */
+.view { display: none; }
+.view.active { display: block; }
+
+/* ────── PAGE HEADER ────── */
+.page-header {
+display: flex; align-items: center; justify-content: space-between;
+margin-bottom: 28px;
+flex-wrap: wrap;
+gap: 16px;
+}
+.page-header h2 {
+font-family: 'Bebas Neue', sans-serif;
+font-size: 2rem; letter-spacing: 2px;
+}
+
+.header-actions {
+display: flex; gap: 10px; flex-wrap: wrap;
+}
+
+/* ────── STATS ROW ────── */
+.stats-row {
+display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+margin-bottom: 28px;
+}
+.stat-card {
+background: var(--card); border-radius: 16px; padding: 20px;
+border: 1px solid var(--border);
+position: relative; overflow: hidden;
+}
+.stat-card::before {
+content: '';
+position: absolute; top: 0; left: 0; right: 0; height: 3px;
+}
+.stat-card.c1::before { background: var(--accent); }
+.stat-card.c2::before { background: var(--paid); }
+.stat-card.c3::before { background: var(--pending); }
+.stat-card.c4::before { background: var(--overdue); }
+.stat-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 8px; }
+.stat-value { font-family: 'Bebas Neue', sans-serif; font-size: 2.2rem; line-height: 1; }
+.stat-value.c1 { color: var(--accent); }
+.stat-value.c2 { color: var(--paid); }
+.stat-value.c3 { color: var(--pending); }
+.stat-value.c4 { color: var(--overdue); }
+.stat-sub { font-size: 0.72rem; color: var(--muted); margin-top: 4px; }
+
+/* ────── BUTTONS ────── */
+.btn-primary {
+padding: 11px 20px; border-radius: 10px; border: none;
+background: var(--accent); color: #000;
+font-family: 'DM Sans', sans-serif; font-size: 0.88rem; font-weight: 600;
+cursor: pointer; transition: all 0.2s; white-space: nowrap;
+display: flex; align-items: center; gap: 6px;
+}
+.btn-primary:active { opacity: 0.8; transform: scale(0.98); }
+
+.btn-secondary {
+padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border);
+background: transparent; color: var(--accent3);
+font-family: 'DM Sans', sans-serif; font-size: 0.82rem; font-weight: 500;
+cursor: pointer; transition: all 0.2s; white-space: nowrap;
+display: flex; align-items: center; gap: 6px;
+}
+.btn-secondary:active { border-color: var(--accent3); background: rgba(71,200,255,0.1); }
+
+.btn-export {
+padding: 10px 16px; border-radius: 10px; border: 1px solid var(--accent);
+background: transparent; color: var(--accent);
+font-family: 'DM Sans', sans-serif; font-size: 0.82rem; font-weight: 500;
+cursor: pointer; transition: all 0.2s; white-space: nowrap;
+display: flex; align-items: center; gap: 6px;
+}
+.btn-export:active { border-color: var(--accent); background: rgba(232,255,71,0.1); }
+
+/* ────── TOOLBAR ────── */
+.toolbar { display: flex; gap: 12px; margin-bottom: 20px; align-items: center; flex-wrap: wrap; }
+.search-box {
+flex: 1; position: relative; min-width: 200px;
+}
+.search-box input {
+width: 100%; padding: 12px 16px 12px 42px;
+background: var(--card); border: 1px solid var(--border);
+border-radius: 12px; color: var(--text);
+font-family: 'DM Sans', sans-serif; font-size: 0.9rem;
+outline: none; transition: border-color 0.2s;
+}
+.search-box input:focus { border-color: var(--accent); }
+.search-box .si { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.filter-btn {
+padding: 10px 18px;
+border-radius: 10px; border: 1px solid var(--border);
+background: var(--card); color: var(--muted);
+font-family: 'DM Sans', sans-serif; font-size: 0.82rem; font-weight: 500;
+cursor: pointer; transition: all 0.2s; white-space: nowrap;
+}
+.filter-btn:active { border-color: var(--text); color: var(--text); }
+.filter-btn.active { border-color: var(--accent); background: var(--accent); color: #000; }
+
+/* ────── CLIENT TABLE ────── */
+.clients-table { background: var(--card); border-radius: 16px; border: 1px solid var(--border); overflow: hidden; }
+.table-head {
+display: grid; grid-template-columns: 2fr 1fr 1.2fr 1fr 1fr 120px;
+padding: 14px 20px;
+border-bottom: 1px solid var(--border);
+font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted);
+}
+.client-row {
+display: grid; grid-template-columns: 2fr 1fr 1.2fr 1fr 1fr 120px;
+padding: 16px 20px; border-bottom: 1px solid var(--border);
+align-items: center; transition: background 0.15s; cursor: pointer;
+}
+.client-row:last-child { border-bottom: none; }
+.client-row:active { background: rgba(232,255,71,0.04); }
+.client-name { font-weight: 600; font-size: 0.9rem; }
+.client-sub { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+.plan-badge {
+display: inline-block; padding: 3px 10px; border-radius: 6px;
+font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;
+}
+.plan-mensual { background: rgba(71,200,255,0.15); color: var(--accent3); }
+.plan-trimestral { background: rgba(232,255,71,0.15); color: var(--accent); }
+.plan-anual { background: rgba(34,197,94,0.15); color: var(--paid); }
+.status-dot {
+display: inline-flex; align-items: center; gap: 6px;
+font-size: 0.8rem; font-weight: 500;
+}
+.dot { width: 7px; height: 7px; border-radius: 50%; }
+.dot-paid { background: var(--paid); box-shadow: 0 0 6px var(--paid); }
+.dot-pending { background: var(--pending); box-shadow: 0 0 6px var(--pending); }
+.dot-overdue { background: var(--overdue); box-shadow: 0 0 6px var(--overdue); }
+.amount { font-weight: 600; font-size: 0.9rem; }
+.row-actions { display: flex; gap: 6px; }
+.action-btn {
+padding: 6px 10px; border-radius: 7px; border: 1px solid var(--border);
+background: transparent; color: var(--muted);
+font-size: 0.75rem; cursor: pointer; transition: all 0.2s;
+font-family: 'DM Sans', sans-serif;
+}
+.action-btn:active { border-color: var(--text); color: var(--text); }
+.action-btn.pay { border-color: var(--paid); color: var(--paid); }
+.action-btn.pay:active { background: var(--paid); color: #000; }
+.action-btn.del:active { border-color: var(--overdue); color: var(--overdue); }
+
+/* ────── MODAL ────── */
+.modal-overlay {
+display: none; position: fixed; inset: 0;
+background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+z-index: 200; align-items: center; justify-content: center;
+padding: 16px;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+background: var(--card); border: 1px solid var(--border);
+border-radius: 20px; padding: 32px; width: 480px; max-height: 90vh;
+overflow-y: auto;
+animation: modalIn 0.2s ease;
+}
+@keyframes modalIn { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.modal h3 {
+font-family: 'Bebas Neue', sans-serif; font-size: 1.6rem; letter-spacing: 2px;
+margin-bottom: 24px;
+}
+.form-group { margin-bottom: 16px; }
+.form-group label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+.form-group input, .form-group select {
+width: 100%; padding: 11px 14px;
+background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.9rem;
+outline: none; transition: border-color 0.2s;
+}
+.form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.modal-actions { display: flex; gap: 10px; margin-top: 24px; }
+.btn-cancel {
+flex: 1; padding: 12px; border-radius: 10px;
+border: 1px solid var(--border); background: transparent;
+color: var(--muted); font-family: 'DM Sans', sans-serif; font-size: 0.88rem;
+cursor: pointer; transition: all 0.2s;
+}
+.btn-cancel:active { border-color: var(--text); color: var(--text); }
+.btn-save {
+flex: 2; padding: 12px; border-radius: 10px;
+border: none; background: var(--accent); color: #000;
+font-family: 'DM Sans', sans-serif; font-size: 0.88rem; font-weight: 600;
+cursor: pointer; transition: all 0.2s;
+}
+.btn-save:active { opacity: 0.8; }
+
+/* ────── HISTORY ────── */
+.history-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.history-card {
+background: var(--card); border: 1px solid var(--border);
+border-radius: 14px; padding: 18px; cursor: pointer;
+transition: all 0.2s;
+}
+.history-card:active { border-color: var(--accent); transform: translateY(-2px); }
+.hc-name { font-weight: 600; margin-bottom: 4px; }
+.hc-plan { font-size: 0.75rem; color: var(--muted); margin-bottom: 12px; }
+.hc-months { display: flex; gap: 4px; flex-wrap: wrap; }
+.month-pill {
+width: 28px; height: 28px; border-radius: 6px;
+display: flex; align-items: center; justify-content: center;
+font-size: 0.65rem; font-weight: 700;
+}
+.mp-paid { background: rgba(34,197,94,0.2); color: var(--paid); }
+.mp-pending { background: rgba(245,158,11,0.2); color: var(--pending); }
+.mp-none { background: var(--border); color: var(--muted); }
+
+/* ────── CHARTS ────── */
+.charts-container {
+display: grid; grid-template-columns: 2fr 1fr; gap: 20px;
+margin-bottom: 24px;
+}
+.chart-card {
+background: var(--card); border: 1px solid var(--border);
+border-radius: 16px; padding: 20px;
+}
+.chart-card h3 {
+font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px;
+color: var(--muted); margin-bottom: 16px;
+}
+.chart-wrapper {
+position: relative; height: 300px;
+}
+
+/* ────── DASHBOARD ────── */
+.dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 8px; }
+.dash-section {
+background: var(--card); border: 1px solid var(--border);
+border-radius: 16px; padding: 20px;
+}
+.dash-section h3 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 16px; }
+.dash-item {
+display: flex; justify-content: space-between; align-items: center;
+padding: 10px 0; border-bottom: 1px solid var(--border);
+}
+.dash-item:last-child { border-bottom: none; }
+.dash-item-name { font-size: 0.88rem; }
+.dash-item-val { font-size: 0.88rem; font-weight: 600; color: var(--overdue); }
+.progress-bar { height: 6px; background: var(--border); border-radius: 3px; margin-top: 12px; overflow: hidden; }
+.progress-fill { height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.5s; }
+
+/* ────── REMINDERS ────── */
+.reminders-panel {
+background: var(--card); border: 1px solid var(--border);
+border-radius: 16px; padding: 20px;
+margin-bottom: 24px;
+}
+.reminders-header {
+display: flex; align-items: center; justify-content: space-between;
+margin-bottom: 16px;
+}
+.reminders-header h3 {
+font-size: 0.9rem; font-weight: 600; color: var(--pending);
+}
+.reminder-item {
+display: flex; align-items: center; justify-content: space-between;
+padding: 12px; background: rgba(245,158,11,0.05);
+border-left: 3px solid var(--pending); border-radius: 8px;
+margin-bottom: 10px;
+}
+.reminder-item.urgent {
+border-left-color: var(--overdue);
+background: rgba(239,68,68,0.05);
+}
+.reminder-item:last-child { margin-bottom: 0; }
+.reminder-info { flex: 1; }
+.reminder-name { font-weight: 600; font-size: 0.9rem; }
+.reminder-days { font-size: 0.75rem; color: var(--muted); }
+.reminder-actions { display: flex; gap: 6px; }
+
+/* ────── WHATSAPP ────── */
+.wa-alert-banner {
+background: linear-gradient(135deg, #1a2e1a, #1e2e1a);
+border: 1px solid #25d366;
+border-radius: 16px; padding: 20px 24px;
+margin-bottom: 20px; display: none;
+}
+.wa-alert-banner.visible { display: block; }
+.wa-banner-header {
+display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
+}
+.wa-banner-header h3 { font-size: 0.85rem; font-weight: 600; color: #25d366; text-transform: uppercase; letter-spacing: 1px; }
+.wa-banner-header span { font-size: 1.2rem; }
+.wa-clients-list { display: flex; flex-direction: column; gap: 8px; }
+.wa-client-item {
+display: flex; align-items: center; justify-content: space-between;
+background: rgba(0,0,0,0.3); border-radius: 10px; padding: 10px 14px;
+flex-wrap: wrap; gap: 8px;
+}
+.wa-client-info { font-size: 0.85rem; }
+.wa-client-info strong { display: block; }
+.wa-client-info span { font-size: 0.75rem; color: var(--muted); }
+.wa-days-badge {
+background: rgba(245,158,11,0.2); color: var(--pending);
+font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 6px;
+white-space: nowrap;
+}
+.wa-days-badge.urgent { background: rgba(239,68,68,0.2); color: var(--overdue); }
+.btn-wa {
+padding: 7px 14px; border-radius: 8px; border: 1px solid #25d366;
+background: transparent; color: #25d366;
+font-family: 'DM Sans', sans-serif; font-size: 0.78rem; font-weight: 600;
+cursor: pointer; transition: all 0.2s; white-space: nowrap;
+display: flex; align-items: center; gap: 5px;
+}
+.btn-wa:active { background: #25d366; color: #000; }
+
+/* ────── TOAST ────── */
+.toast {
+position: fixed; bottom: 32px; right: 32px;
+background: var(--accent); color: #000;
+padding: 12px 20px; border-radius: 10px;
+font-weight: 600; font-size: 0.85rem;
+transform: translateY(80px); opacity: 0;
+transition: all 0.3s; z-index: 300;
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+.empty-state {
+text-align: center; padding: 60px 20px; color: var(--muted);
+}
+.empty-state p { font-size: 2rem; margin-bottom: 8px; }
+
+/* ════════════════════════════════════════
+   RESPONSIVE DESIGN
+   ════════════════════════════════════════ */
+@media (max-width: 1024px) {
+.sidebar { width: 180px; }
+.main { margin-left: 180px; padding: 24px; }
+.stats-row { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.stat-card { padding: 16px; }
+.stat-value { font-size: 1.8rem; }
+.page-header h2 { font-size: 1.6rem; }
+.header-actions { flex-direction: column; width: 100%; }
+.header-actions button { width: 100%; }
+.charts-container { grid-template-columns: 1fr; }
+.history-grid { grid-template-columns: repeat(2, 1fr); }
+.modal { width: 90%; max-width: 450px; padding: 24px; }
+}
+
+@media (max-width: 768px) {
+.menu-toggle { display: flex; }
+.sidebar {
+width: 260px;
+transform: translateX(-100%);
+box-shadow: 2px 0 10px rgba(0,0,0,0.5);
+}
+.sidebar.open { transform: translateX(0); }
+.main {
+margin-left: 0;
+padding: 16px;
+padding-top: 70px;
+}
+body.sidebar-open::before {
+content: '';
+position: fixed;
+inset: 0;
+background: rgba(0,0,0,0.5);
+z-index: 99;
+}
+.page-header {
+flex-direction: column;
+align-items: flex-start;
+margin-bottom: 20px;
+}
+.page-header h2 { font-size: 1.4rem; }
+.header-actions { flex-direction: column; width: 100%; }
+.header-actions button { width: 100%; font-size: 0.75rem; padding: 8px 12px; }
+.stats-row { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.stat-card { padding: 14px; }
+.stat-value { font-size: 1.6rem; }
+.toolbar { flex-direction: column; gap: 10px; }
+.search-box { min-width: 100%; }
+.filter-btn { font-size: 0.75rem; padding: 8px 14px; }
+.btn-primary { font-size: 0.8rem; padding: 9px 16px; width: 100%; justify-content: center; }
+.table-head { display: none; }
+.clients-table { border-radius: 12px; }
+.client-row {
+display: block;
+padding: 16px;
+margin-bottom: 12px;
+background: var(--card);
+border: 1px solid var(--border);
+border-radius: 12px;
+cursor: pointer;
+}
+.client-row:last-child { margin-bottom: 0; border-bottom: 1px solid var(--border); }
+.client-row > div {
+display: flex;
+justify-content: space-between;
+align-items: center;
+margin-bottom: 10px;
+font-size: 0.85rem;
+}
+.client-row > div:last-child { margin-bottom: 0; }
+.client-row .client-name { font-size: 0.95rem; font-weight: 600; margin-bottom: 4px; }
+.client-row .client-sub { font-size: 0.7rem; color: var(--muted); display: block; margin-bottom: 12px; margin-top: 2px; }
+.client-row .plan-badge { margin-right: auto; }
+.row-actions { width: 100%; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.action-btn { flex: 1; font-size: 0.7rem; padding: 8px 10px; }
+.dash-grid { grid-template-columns: 1fr; gap: 16px; }
+.dash-section { padding: 16px; }
+.history-grid { grid-template-columns: 1fr; }
+.history-card { padding: 14px; }
+.charts-container { grid-template-columns: 1fr; }
+.chart-wrapper { height: 250px; }
+.modal-overlay { padding: 16px; }
+.modal { width: 100%; max-width: none; padding: 20px; }
+.modal h3 { font-size: 1.3rem; }
+.form-group { margin-bottom: 12px; }
+.form-group input, .form-group select { padding: 10px 12px; font-size: 16px; }
+.form-row { grid-template-columns: 1fr; gap: 10px; }
+.modal-actions { flex-direction: column; }
+.btn-cancel, .btn-save { padding: 12px; font-size: 0.8rem; }
+.wa-alert-banner { padding: 16px; margin-bottom: 16px; }
+.toast { bottom: 16px; right: 16px; font-size: 0.75rem; padding: 10px 16px; }
+.logo { padding: 20px 16px 16px; }
+.logo h1 { font-size: 1.4rem; }
+.nav { padding: 12px 8px; }
+.nav-btn { padding: 10px 10px; font-size: 0.75rem; }
+.reminders-panel { padding: 16px; margin-bottom: 16px; }
+.reminder-item { padding: 10px; margin-bottom: 8px; }
+}
+
+@media (max-width: 480px) {
+.main { padding: 12px; padding-top: 60px; }
+.page-header h2 { font-size: 1.2rem; }
+.stats-row { grid-template-columns: 1fr; gap: 10px; }
+.stat-value { font-size: 1.3rem; }
+.charts-container { margin-bottom: 16px; }
+.chart-wrapper { height: 200px; }
+}
+
+@media (display-mode: standalone) {
+body {
+padding-top: env(safe-area-inset-top);
+padding-left: env(safe-area-inset-left);
+padding-right: env(safe-area-inset-right);
+padding-bottom: env(safe-area-inset-bottom);
+}
+}
+</style>
+</head>
+<body>
+<!-- INSTALL BANNER -->
+<div class="install-banner" id="installBanner">
+<span class="install-text">📱 Instala GymControl en tu dispositivo</span>
+<button class="install-btn" id="installBtn" onclick="installApp()">Instalar</button>
+<button class="install-close" onclick="hideInstallBanner()">×</button>
+</div>
+
+<!-- HAMBURGER MENU -->
+<div class="menu-toggle" onclick="toggleSidebar()">☰</div>
+
+<!-- SIDEBAR -->
+<aside class="sidebar" id="sidebar">
+<div class="logo">
+<h1>GymControl</h1>
+<p>Panel de Pagos</p>
+</div>
+<nav class="nav">
+<button class="nav-btn active" onclick="showView('clientes')" style="position:relative;">
+<span class="icon">👥</span> <span>Clientes</span>
+<span class="notification-badge" id="notif-badge" style="display:none;">0</span>
+</button>
+<button class="nav-btn" onclick="showView('dashboard')">
+<span class="icon">📊</span> <span>Resumen</span>
+</button>
+<button class="nav-btn" onclick="showView('historial')">
+<span class="icon">📅</span> <span>Historial</span>
+</button>
+</nav>
+<div class="sidebar-footer">
+<div class="month-badge">
+Mes actual
+<strong id="current-month-label"></strong>
+</div>
+</div>
+</aside>
+
+<!-- MAIN -->
+<main class="main">
+<!-- VIEW: CLIENTES -->
+<div class="view active" id="view-clientes">
+<div class="page-header">
+<h2>📋 Clientes</h2>
+<div class="header-actions">
+<button class="btn-primary" onclick="openModal()">＋ Nuevo Cliente</button>
+<button class="btn-secondary" onclick="enableReminders()">🔔 Recordatorios</button>
+<button class="btn-export" onclick="exportClientList()">📥 Exportar Lista</button>
+</div>
+</div>
+
+<div class="stats-row">
+<div class="stat-card c1">
+<div class="stat-label">Total Clientes</div>
+<div class="stat-value c1" id="stat-total">0</div>
+<div class="stat-sub">registrados</div>
+</div>
+<div class="stat-card c2">
+<div class="stat-label">Al día</div>
+<div class="stat-value c2" id="stat-paid">0</div>
+<div class="stat-sub">pagaron este mes</div>
+</div>
+<div class="stat-card c3">
+<div class="stat-label">Pendiente</div>
+<div class="stat-value c3" id="stat-pending">0</div>
+<div class="stat-sub">por cobrar</div>
+</div>
+<div class="stat-card c4">
+<div class="stat-label">Vencidos</div>
+<div class="stat-value c4" id="stat-overdue">0</div>
+<div class="stat-sub">más de 1 mes</div>
+</div>
+</div>
+
+<!-- PANEL DE RECORDATORIOS -->
+<div class="reminders-panel" id="reminders-panel" style="display:none;">
+<div class="reminders-header">
+<h3>⏰ Recordatorios próximos vencimientos</h3>
+<button class="btn-secondary" onclick="closeReminders()" style="padding:6px 10px;font-size:0.7rem;">Cerrar</button>
+</div>
+<div id="reminders-list"></div>
+</div>
+
+<!-- WHATSAPP ALERT BANNER -->
+<div class="wa-alert-banner" id="wa-banner">
+<div class="wa-banner-header">
+<span>💬</span>
+<h3>Recordatorios de pago — próximos a vencer</h3>
+</div>
+<div class="wa-clients-list" id="wa-clients-list"></div>
+</div>
+
+<div class="toolbar">
+<div class="search-box">
+<span class="si">🔍</span>
+<input type="text" id="search-input" placeholder="Buscar cliente..." oninput="renderClients()">
+</div>
+<button class="filter-btn active" data-filter="all" onclick="setFilter('all', this)">Todos</button>
+<button class="filter-btn" data-filter="paid" onclick="setFilter('paid', this)">Al día</button>
+<button class="filter-btn" data-filter="pending" onclick="setFilter('pending', this)">Pendiente</button>
+<button class="filter-btn" data-filter="overdue" onclick="setFilter('overdue', this)">Vencidos</button>
+</div>
+
+<div class="clients-table">
+<div class="table-head">
+<span>Cliente</span>
+<span>Plan</span>
+<span>Estado</span>
+<span>Monto</span>
+<span>Próx. Venc.</span>
+<span>Acciones</span>
+</div>
+<div id="clients-list"></div>
+</div>
+</div>
+
+<!-- VIEW: DASHBOARD -->
+<div class="view" id="view-dashboard">
+<div class="page-header">
+<h2>📊 Resumen</h2>
+<div class="header-actions">
+<button class="btn-export" onclick="exportMonthlyReport()">📄 Reporte Mensual</button>
+<button class="btn-export" onclick="exportGraphicsReport()">📊 Con Gráficos</button>
+</div>
+</div>
+
+<div class="stats-row">
+<div class="stat-card c1">
+<div class="stat-label">Ingresos del mes</div>
+<div class="stat-value c1" id="dash-income">$0</div>
+<div class="stat-sub">cobrado</div>
+</div>
+<div class="stat-card c3">
+<div class="stat-label">Por cobrar</div>
+<div class="stat-value c3" id="dash-pending-amt">$0</div>
+<div class="stat-sub">pendiente</div>
+</div>
+<div class="stat-card c2">
+<div class="stat-label">Cobro mensual</div>
+<div class="stat-value c2" id="dash-plan-m">0</div>
+<div class="stat-sub">clientes mensuales</div>
+</div>
+<div class="stat-card c4">
+<div class="stat-label">Cobro anual</div>
+<div class="stat-value c4" id="dash-plan-a">0</div>
+<div class="stat-sub">clientes anuales</div>
+</div>
+</div>
+
+<!-- GRÁFICOS -->
+<div class="charts-container">
+<div class="chart-card">
+<h3>📈 Estado de Pagos</h3>
+<div class="chart-wrapper">
+<canvas id="chart-status"></canvas>
+</div>
+</div>
+<div class="chart-card">
+<h3>📊 Distribución de Planes</h3>
+<div class="chart-wrapper">
+<canvas id="chart-plans"></canvas>
+</div>
+</div>
+</div>
+
+<div class="charts-container">
+<div class="chart-card">
+<h3>💰 Ingresos Mensuales (últimos 6 meses)</h3>
+<div class="chart-wrapper" style="height:350px;">
+<canvas id="chart-income"></canvas>
+</div>
+</div>
+</div>
+
+<div class="dash-grid">
+<div class="dash-section">
+<h3>Clientes vencidos 🔴</h3>
+<div id="dash-overdue-list"><div class="empty-state"><p>✅</p>Sin vencidos</div></div>
+</div>
+<div class="dash-section">
+<h3>Porcentaje cobrado este mes</h3>
+<div id="dash-progress-info" style="font-size:0.9rem;color:var(--muted);margin-bottom:8px;"></div>
+<div class="progress-bar"><div class="progress-fill" id="dash-progress" style="width:0%"></div></div>
+<div style="margin-top:20px;">
+<h3 style="margin-bottom:12px;">Distribución de planes</h3>
+<div id="dash-plans-dist"></div>
+</div>
+</div>
+</div>
+</div>
+
+<!-- VIEW: HISTORIAL -->
+<div class="view" id="view-historial">
+<div class="page-header">
+<h2>📅 Historial Anual</h2>
+</div>
+<div class="history-grid" id="history-grid"></div>
+</div>
+</main>
+
+<!-- MODAL NUEVO / EDITAR CLIENTE -->
+<div class="modal-overlay" id="modal">
+<div class="modal">
+<h3 id="modal-title">Nuevo Cliente</h3>
+<div class="form-row">
+<div class="form-group">
+<label>Nombre</label>
+<input type="text" id="f-name" placeholder="Nombre">
+</div>
+<div class="form-group">
+<label>Apellido</label>
+<input type="text" id="f-lastname" placeholder="Apellido">
+</div>
+</div>
+<div class="form-row">
+<div class="form-group">
+<label>Teléfono</label>
+<input type="tel" id="f-phone" placeholder="+54 9 ...">
+</div>
+<div class="form-group">
+<label>Plan</label>
+<select id="f-plan">
+<option value="Mensual">Mensual</option>
+<option value="Trimestral">Trimestral</option>
+<option value="Anual">Anual</option>
+</select>
+</div>
+</div>
+<div class="form-row">
+<div class="form-group">
+<label>Monto ($)</label>
+<input type="number" id="f-amount" placeholder="0">
+</div>
+<div class="form-group">
+<label>Fecha de ingreso</label>
+<input type="date" id="f-date">
+</div>
+</div>
+<div class="form-group">
+<label>Notas (opcional)</label>
+<input type="text" id="f-notes" placeholder="Ej: turno mañana, lesión hombro...">
+</div>
+<div class="modal-actions">
+<button class="btn-cancel" onclick="closeModal()">Cancelar</button>
+<button class="btn-save" onclick="saveClient()">Guardar Cliente</button>
+</div>
+</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── SERVICE WORKER ───────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+const swCode = `
+const CACHE_NAME = 'gymcontrol-v1';
+const urlsToCache = ['./'];
+self.addEventListener('install', e => {
+e.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(urlsToCache)));
+self.skipWaiting();
+});
+self.addEventListener('activate', e => {
+e.waitUntil(caches.keys().then(names => Promise.all(names.map(name => caches.delete(name)))));
+self.clients.claim();
+});
+self.addEventListener('fetch', e => {
+e.respondWith(
+caches.match(e.request).then(resp => resp || fetch(e.request).then(r => {
+caches.open(CACHE_NAME).then(c => c.put(e.request, r));
+return r.clone();
+})).catch(() => caches.match(e.request))
+);
+});
+`;
+const blob = new Blob([swCode], { type: 'application/javascript' });
+const swUrl = URL.createObjectURL(blob);
+navigator.serviceWorker.register(swUrl).catch(e => console.log('SW error', e));
+}
+
+// ─── INSTALL PROMPT ───────────────────────────────────────────
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', e => {
+e.preventDefault();
+deferredPrompt = e;
+document.getElementById('installBanner').classList.add('visible');
+});
+
+function installApp() {
+if (!deferredPrompt) return;
+deferredPrompt.prompt();
+deferredPrompt.userChoice.then(choiceResult => {
+if (choiceResult.outcome === 'accepted') {
+showToast('✅ App instalada correctamente');
+hideInstallBanner();
+}
+deferredPrompt = null;
+});
+}
+
+function hideInstallBanner() {
+document.getElementById('installBanner').classList.remove('visible');
+}
+
+// ─── STATE ────────────────────────────────────────────────────
+let clients = JSON.parse(localStorage.getItem('gymClients') || '[]');
+let editingId = null;
+let currentFilter = 'all';
+let remindersEnabled = false;
+let chartStatusRef = null;
+let chartPlansRef = null;
+let chartIncomeRef = null;
+
+const MONTHS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const now = new Date();
+const currentMonth = now.getMonth();
+const currentYear = now.getFullYear();
+const currentMonthKey = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}`;
+
+document.getElementById('current-month-label').textContent =
+`${MONTHS[currentMonth]} ${currentYear}`;
+
+// ─── MOBILE MENU ───────────────────────────────────────────────
+function toggleSidebar() {
+const sidebar = document.getElementById('sidebar');
+sidebar.classList.toggle('open');
+document.body.classList.toggle('sidebar-open');
+}
+
+function closeSidebar() {
+const sidebar = document.getElementById('sidebar');
+sidebar.classList.remove('open');
+document.body.classList.remove('sidebar-open');
+}
+
+document.querySelectorAll('.nav-btn').forEach(btn => {
+btn.addEventListener('click', () => {
+if (window.innerWidth <= 768) closeSidebar();
+});
+});
+
+document.addEventListener('click', (e) => {
+if (window.innerWidth <= 768) {
+const sidebar = document.getElementById('sidebar');
+const toggle = document.querySelector('.menu-toggle');
+if (!sidebar.contains(e.target) && !toggle.contains(e.target)) {
+closeSidebar();
+}
+}
+});
+
+// ─── SAVE ─────────────────────────────────────────────────────
+function save() {
+localStorage.setItem('gymClients', JSON.stringify(clients));
+}
+
+// ─── CLIENT STATUS ────────────────────────────────────────────
+function getStatus(client) {
+const payments = client.payments || {};
+if (payments[currentMonthKey]) return 'paid';
+let d = new Date(currentYear, currentMonth - 1, 1);
+const prevKey = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+if (!payments[prevKey]) return 'overdue';
+return 'pending';
+}
+
+function statusLabel(s) {
+if (s === 'paid') return `<span class="status-dot"><span class="dot dot-paid"></span>Al día</span>`;
+if (s === 'pending') return `<span class="status-dot"><span class="dot dot-pending"></span>Pendiente</span>`;
+return `<span class="status-dot"><span class="dot dot-overdue"></span>Vencido</span>`;
+}
+
+function nextDue(client) {
+const join = new Date(client.date);
+const d = new Date(join.getFullYear(), join.getMonth(), join.getDate());
+while (d <= now) {
+if (client.plan === 'Mensual') d.setMonth(d.getMonth() + 1);
+else if (client.plan === 'Trimestral') d.setMonth(d.getMonth() + 3);
+else d.setFullYear(d.getFullYear() + 1);
+}
+return d.toLocaleDateString('es-AR', {day:'2-digit', month:'short'});
+}
+
+function planClass(p) {
+if (p === 'Mensual') return 'plan-mensual';
+if (p === 'Trimestral') return 'plan-trimestral';
+return 'plan-anual';
+}
+
+// ─── RENDER CLIENTS ───────────────────────────────────────────
+function renderClients() {
+const search = document.getElementById('search-input').value.toLowerCase();
+let list = clients.filter(c => {
+const name = `${c.name} ${c.lastname}`.toLowerCase();
+if (search && !name.includes(search)) return false;
+if (currentFilter === 'all') return true;
+return getStatus(c) === currentFilter;
+});
+
+const paid = clients.filter(c => getStatus(c) === 'paid').length;
+const pending = clients.filter(c => getStatus(c) === 'pending').length;
+const overdue = clients.filter(c => getStatus(c) === 'overdue').length;
+
+document.getElementById('stat-total').textContent = clients.length;
+document.getElementById('stat-paid').textContent = paid;
+document.getElementById('stat-pending').textContent = pending;
+document.getElementById('stat-overdue').textContent = overdue;
+
+const reminderCount = clients.filter(c => {
+if (getStatus(c) === 'paid') return false;
+if (!c.phone) return false;
+const { days } = getDaysUntilDue(c);
+return days >= 0 && days <= 5;
+}).length;
+const badge = document.getElementById('notif-badge');
+if (reminderCount > 0) {
+badge.textContent = reminderCount;
+badge.style.display = 'flex';
+} else {
+badge.style.display = 'none';
+}
+
+const container = document.getElementById('clients-list');
+if (!list.length) {
+container.innerHTML = `<div class="empty-state"><p>🏋️</p>Sin clientes${search ? ' para esta búsqueda' : ''}</div>`;
+return;
+}
+
+container.innerHTML = list.map(c => {
+const st = getStatus(c);
+return `
+<div class="client-row" onclick="openEdit('${c.id}')">
+<div>
+<div class="client-name">${c.name} ${c.lastname}</div>
+<div class="client-sub">${c.phone || '—'} ${c.notes ? '· '+c.notes : ''}</div>
+</div>
+<div><span class="plan-badge ${planClass(c.plan)}">${c.plan}</span></div>
+<div>${statusLabel(st)}</div>
+<div class="amount">$${Number(c.amount).toLocaleString('es-AR')}</div>
+<div style="font-size:0.82rem;color:var(--muted)">${nextDue(c)}</div>
+<div class="row-actions" onclick="event.stopPropagation()">
+${st !== 'paid' ? `<button class="action-btn pay" onclick="markPaid('${c.id}')">✓ Pagar</button>` : ''}
+<button class="action-btn del" onclick="deleteClient('${c.id}')">✕</button>
+</div>
+</div>`;
+}).join('');
+}
+
+// ─── MARK PAID ────────────────────────────────────────────────
+function markPaid(id) {
+const c = clients.find(x => x.id === id);
+if (!c) return;
+if (!c.payments) c.payments = {};
+c.payments[currentMonthKey] = new Date().toISOString();
+save(); renderClients(); renderDashboard(); renderHistory(); renderWaBanner();
+showToast(`✓ ${c.name} marcado como pagado`);
+}
+
+// ─── DELETE ───────────────────────────────────────────────────
+function deleteClient(id) {
+if (!confirm('¿Eliminar este cliente?')) return;
+clients = clients.filter(x => x.id !== id);
+save(); renderClients(); renderDashboard(); renderHistory();
+showToast('Cliente eliminado');
+}
+
+// ─── MODAL ────────────────────────────────────────────────────
+function openModal() {
+editingId = null;
+document.getElementById('modal-title').textContent = 'Nuevo Cliente';
+document.getElementById('f-name').value = '';
+document.getElementById('f-lastname').value = '';
+document.getElementById('f-phone').value = '';
+document.getElementById('f-plan').value = 'Mensual';
+document.getElementById('f-amount').value = '';
+document.getElementById('f-notes').value = '';
+document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+document.getElementById('modal').classList.add('open');
+}
+
+function openEdit(id) {
+const c = clients.find(x => x.id === id);
+if (!c) return;
+editingId = id;
+document.getElementById('modal-title').textContent = 'Editar Cliente';
+document.getElementById('f-name').value = c.name;
+document.getElementById('f-lastname').value = c.lastname;
+document.getElementById('f-phone').value = c.phone || '';
+document.getElementById('f-plan').value = c.plan;
+document.getElementById('f-amount').value = c.amount;
+document.getElementById('f-notes').value = c.notes || '';
+document.getElementById('f-date').value = c.date;
+document.getElementById('modal').classList.add('open');
+}
+
+function closeModal() {
+document.getElementById('modal').classList.remove('open');
+}
+
+function saveClient() {
+const name = document.getElementById('f-name').value.trim();
+const lastname = document.getElementById('f-lastname').value.trim();
+const amount = document.getElementById('f-amount').value;
+if (!name || !lastname || !amount) { showToast('Completá los campos requeridos'); return; }
+if (editingId) {
+const c = clients.find(x => x.id === editingId);
+c.name = name; c.lastname = lastname;
+c.phone = document.getElementById('f-phone').value.trim();
+c.plan = document.getElementById('f-plan').value;
+c.amount = Number(amount);
+c.notes = document.getElementById('f-notes').value.trim();
+c.date = document.getElementById('f-date').value;
+showToast('Cliente actualizado');
+} else {
+clients.push({
+id: Date.now().toString(),
+name, lastname,
+phone: document.getElementById('f-phone').value.trim(),
+plan: document.getElementById('f-plan').value,
+amount: Number(amount),
+notes: document.getElementById('f-notes').value.trim(),
+date: document.getElementById('f-date').value,
+payments: {}
+});
+showToast(`${name} agregado`);
+}
+save(); closeModal(); renderClients(); renderDashboard(); renderHistory(); renderWaBanner();
+}
+
+// ─── FILTER ───────────────────────────────────────────────────
+function setFilter(f, btn) {
+currentFilter = f;
+document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+btn.classList.add('active');
+renderClients();
+}
+
+// ─── DASHBOARD ────────────────────────────────────────────────
+function renderDashboard() {
+const paid = clients.filter(c => getStatus(c) === 'paid');
+const pending = clients.filter(c => getStatus(c) !== 'paid');
+const overdue = clients.filter(c => getStatus(c) === 'overdue');
+const income = paid.reduce((s, c) => s + c.amount, 0);
+const pendingAmt = pending.reduce((s, c) => s + c.amount, 0);
+
+document.getElementById('dash-income').textContent = `$${income.toLocaleString('es-AR')}`;
+document.getElementById('dash-pending-amt').textContent = `$${pendingAmt.toLocaleString('es-AR')}`;
+document.getElementById('dash-plan-m').textContent = clients.filter(c => c.plan === 'Mensual').length;
+document.getElementById('dash-plan-a').textContent = clients.filter(c => c.plan === 'Anual').length;
+
+const ol = document.getElementById('dash-overdue-list');
+if (!overdue.length) {
+ol.innerHTML = `<div class="empty-state"><p>✅</p>Sin vencidos</div>`;
+} else {
+ol.innerHTML = overdue.map(c => `
+<div class="dash-item">
+<span class="dash-item-name">${c.name} ${c.lastname}</span>
+<span class="dash-item-val">$${c.amount.toLocaleString('es-AR')}</span>
+</div>`).join('');
+}
+
+const pct = clients.length ? Math.round(paid.length / clients.length * 100) : 0;
+document.getElementById('dash-progress').style.width = pct + '%';
+document.getElementById('dash-progress-info').textContent =
+`${paid.length} de ${clients.length} clientes pagaron (${pct}%)`;
+
+const plans = ['Mensual','Trimestral','Anual'];
+document.getElementById('dash-plans-dist').innerHTML = plans.map(p => {
+const cnt = clients.filter(c => c.plan === p).length;
+const pct2 = clients.length ? Math.round(cnt/clients.length*100) : 0;
+return `<div style="margin-bottom:10px">
+<div style="display:flex;justify-content:space-between;font-size:0.8rem;margin-bottom:4px">
+<span>${p}</span><span>${cnt} (${pct2}%)</span>
+</div>
+<div class="progress-bar"><div class="progress-fill" style="width:${pct2}%"></div></div>
+</div>`;
+}).join('');
+
+renderCharts(paid, pending, overdue);
+}
+
+// ─── CHARTS ───────────────────────────────────────────────────
+function renderCharts(paid, pending, overdue) {
+const chartStatusCanvas = document.getElementById('chart-status');
+const chartPlansCanvas = document.getElementById('chart-plans');
+const chartIncomeCanvas = document.getElementById('chart-income');
+
+if (chartStatusRef) chartStatusRef.destroy();
+if (chartPlansRef) chartPlansRef.destroy();
+if (chartIncomeRef) chartIncomeRef.destroy();
+
+chartStatusRef = new Chart(chartStatusCanvas, {
+type: 'doughnut',
+data: {
+labels: ['Al día', 'Pendiente', 'Vencidos'],
+datasets: [{
+data: [paid.length, pending.length - overdue.length, overdue.length],
+backgroundColor: ['#22c55e', '#f59e0b', '#ef4444'],
+borderColor: '#1e1e23',
+borderWidth: 2
+}]
+},
+options: {
+responsive: true,
+maintainAspectRatio: false,
+plugins: {
+legend: { labels: { color: '#7a7a8c', font: { size: 12 } } }
+}
+}
+});
+
+const planMensual = clients.filter(c => c.plan === 'Mensual').length;
+const planTrimestral = clients.filter(c => c.plan === 'Trimestral').length;
+const planAnual = clients.filter(c => c.plan === 'Anual').length;
+
+chartPlansRef = new Chart(chartPlansCanvas, {
+type: 'pie',
+data: {
+labels: ['Mensual', 'Trimestral', 'Anual'],
+datasets: [{
+data: [planMensual, planTrimestral, planAnual],
+backgroundColor: ['#47c8ff', '#e8ff47', '#22c55e'],
+borderColor: '#1e1e23',
+borderWidth: 2
+}]
+},
+options: {
+responsive: true,
+maintainAspectRatio: false,
+plugins: {
+legend: { labels: { color: '#7a7a8c', font: { size: 12 } } }
+}
+}
+});
+
+const last6Months = [];
+const incomeData = [];
+
+for (let i = 5; i >= 0; i--) {
+const d = new Date(currentYear, currentMonth - i);
+const monthKey = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+const monthLabel = MONTHS[d.getMonth()];
+last6Months.push(monthLabel);
+
+const monthIncome = clients.reduce((sum, c) => {
+if (c.payments && c.payments[monthKey]) return sum + c.amount;
+return sum;
+}, 0);
+incomeData.push(monthIncome);
+}
+
+chartIncomeRef = new Chart(chartIncomeCanvas, {
+type: 'line',
+data: {
+labels: last6Months,
+datasets: [{
+label: 'Ingresos ($)',
+data: incomeData,
+borderColor: '#e8ff47',
+backgroundColor: 'rgba(232, 255, 71, 0.1)',
+borderWidth: 3,
+fill: true,
+tension: 0.3,
+pointBackgroundColor: '#e8ff47',
+pointRadius: 5,
+pointHoverRadius: 7
+}]
+},
+options: {
+responsive: true,
+maintainAspectRatio: false,
+plugins: {
+legend: { labels: { color: '#7a7a8c', font: { size: 12 } } }
+},
+scales: {
+y: {
+ticks: { color: '#7a7a8c' },
+grid: { color: '#2a2a32' }
+},
+x: {
+ticks: { color: '#7a7a8c' },
+grid: { color: '#2a2a32' }
+}
+}
+}
+});
+}
+
+// ─── REMINDERS ────────────────────────────────────────────────
+function getDaysUntilDue(client) {
+const join = new Date(client.date);
+const d = new Date(join.getFullYear(), join.getMonth(), join.getDate());
+while (d <= now) {
+if (client.plan === 'Mensual') d.setMonth(d.getMonth() + 1);
+else if (client.plan === 'Trimestral') d.setMonth(d.getMonth() + 3);
+else d.setFullYear(d.getFullYear() + 1);
+}
+const diff = Math.ceil((d - now) / (1000 * 60 * 60 * 24));
+return { days: diff, date: d };
+}
+
+function enableReminders() {
+if (!('Notification' in window)) {
+showToast('Tu navegador no soporta notificaciones');
+return;
+}
+
+if (Notification.permission === 'granted') {
+remindersEnabled = true;
+renderReminders();
+showToast('✅ Recordatorios activados');
+} else {
+Notification.requestPermission().then(permission => {
+if (permission === 'granted') {
+remindersEnabled = true;
+renderReminders();
+showToast('✅ Recordatorios activados');
+} else {
+showToast('Permiso denegado');
+}
+});
+}
+}
+
+function renderReminders() {
+const upcoming = clients.filter(c => {
+if (getStatus(c) === 'paid') return false;
+const { days } = getDaysUntilDue(c);
+return days >= 0 && days <= 7;
+}).sort((a, b) => {
+const daysA = getDaysUntilDue(a).days;
+const daysB = getDaysUntilDue(b).days;
+return daysA - daysB;
+});
+
+const panel = document.getElementById('reminders-panel');
+const list = document.getElementById('reminders-list');
+
+if (!upcoming.length) {
+panel.style.display = 'none';
+return;
+}
+
+panel.style.display = 'block';
+list.innerHTML = upcoming.map(c => {
+const { days } = getDaysUntilDue(c);
+const urgent = days <= 2;
+const daysText = days === 0 ? '¡HOY!' : days === 1 ? 'Mañana' : `${days} días`;
+
+if (remindersEnabled && days <= 2) {
+new Notification(`⏰ ${c.name} ${c.lastname}`, {
+body: `Vencimiento en ${daysText} - $${c.amount.toLocaleString('es-AR')}`,
+icon: '📋'
+});
+}
+
+return `
+<div class="reminder-item ${urgent ? 'urgent' : ''}">
+<div class="reminder-info">
+<div class="reminder-name">${c.name} ${c.lastname}</div>
+<div class="reminder-days">${daysText} • $${c.amount.toLocaleString('es-AR')} • ${c.plan}</div>
+</div>
+<div class="reminder-actions">
+<button class="btn-remind" onclick="sendWhatsApp(clients.find(x=>x.id==='${c.id}'))">📲 WA</button>
+</div>
+</div>`;
+}).join('');
+}
+
+function closeReminders() {
+remindersEnabled = false;
+document.getElementById('reminders-panel').style.display = 'none';
+}
+
+// ─── HISTORY ──────────────────────────────────────────────────
+function renderHistory() {
+const grid = document.getElementById('history-grid');
+if (!clients.length) {
+grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><p>📅</p>Sin clientes</div>`;
+return;
+}
+grid.innerHTML = clients.map(c => {
+const pills = MONTHS.map((m, i) => {
+const key = `${currentYear}-${String(i+1).padStart(2,'0')}`;
+const hasPay = c.payments && c.payments[key];
+const isFuture = i > currentMonth;
+const cls = isFuture ? 'mp-none' : (hasPay ? 'mp-paid' : 'mp-pending');
+return `<div class="month-pill ${cls}" title="${m} ${currentYear}">${m[0]}</div>`;
+}).join('');
+return `<div class="history-card">
+<div class="hc-name">${c.name} ${c.lastname}</div>
+<div class="hc-plan">${c.plan} · $${c.amount.toLocaleString('es-AR')}/mes</div>
+<div class="hc-months">${pills}</div>
+</div>`;
+}).join('');
+}
+
+// ─── VIEWS ────────────────────────────────────────────────────
+function showView(id) {
+document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+document.getElementById(`view-${id}`).classList.add('active');
+event.currentTarget.classList.add('active');
+if (id === 'dashboard') renderDashboard();
+if (id === 'historial') renderHistory();
+}
+
+// ─── TOAST ────────────────────────────────────────────────────
+function showToast(msg) {
+const t = document.getElementById('toast');
+t.textContent = msg;
+t.classList.add('show');
+setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ─── MODAL CLOSE ──────────────────────────────────────────────
+document.getElementById('modal').addEventListener('click', e => {
+if (e.target === e.currentTarget) closeModal();
+});
+
+// ─── WHATSAPP ─────────────────────────────────────────────────
+function sendWhatsApp(client) {
+const phone = client.phone.replace(/\D/g, '');
+const { days, date } = getDaysUntilDue(client);
+const dateStr = date.toLocaleDateString('es-AR', { day: '2-digit', month: 'long' });
+const msg = encodeURIComponent(
+`Hola ${client.name}! 👋 Te escribimos del gimnasio para recordarte que tu cuota vence el *${dateStr}*${days > 0 ? `, en ${days} día${days !== 1 ? 's' : ''}` : ', ¡hoy mismo!'}. La cuota es de *$${client.amount.toLocaleString('es-AR')}*. Si tienes cualquier duda, no dudes en preguntarnos. ¡Muchas gracias y hasta pronto! 💪`
+);
+window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
+}
+
+function renderWaBanner() {
+const upcoming = clients.filter(c => {
+if (getStatus(c) === 'paid') return false;
+if (!c.phone) return false;
+const { days } = getDaysUntilDue(c);
+return days >= 0 && days <= 5;
+});
+
+const banner = document.getElementById('wa-banner');
+const list = document.getElementById('wa-clients-list');
+if (!upcoming.length) {
+banner.classList.remove('visible');
+return;
+}
+banner.classList.add('visible');
+list.innerHTML = upcoming.map(c => {
+const { days } = getDaysUntilDue(c);
+const urgent = days <= 2;
+return `
+<div class="wa-client-item">
+<div class="wa-client-info">
+<strong>${c.name} ${c.lastname}</strong>
+<span>${c.plan} · $${c.amount.toLocaleString('es-AR')} · ${c.phone}</span>
+</div>
+<div style="display:flex;align-items:center;gap:6px">
+<span class="wa-days-badge ${urgent ? 'urgent' : ''}">
+${days === 0 ? '¡Hoy!' : days === 1 ? 'Mañana' : `${days} días`}
+</span>
+<button class="btn-wa" onclick="sendWhatsApp(clients.find(x=>x.id==='${c.id}'))">
+📲 Enviar WA
+</button>
+</div>
+</div>`;
+}).join('');
+}
+
+// ─── EXPORT FUNCTIONS ─────────────────────────────────────────
+function exportClientList() {
+const { jsPDF } = window.jspdf;
+const pdf = new jsPDF('p', 'mm', 'a4');
+const pageHeight = pdf.internal.pageSize.getHeight();
+const pageWidth = pdf.internal.pageSize.getWidth();
+let yPos = 10;
+
+pdf.setFontSize(20);
+pdf.setFont(undefined, 'bold');
+pdf.text('GymControl — Listado de Clientes', pageWidth / 2, yPos, { align: 'center' });
+yPos += 10;
+
+pdf.setFontSize(10);
+pdf.setFont(undefined, 'normal');
+pdf.text(`Generado: ${new Date().toLocaleDateString('es-AR')}`, pageWidth / 2, yPos, { align: 'center' });
+yPos += 8;
+
+pdf.setFont(undefined, 'bold');
+pdf.setFontSize(9);
+pdf.text('Cliente', 15, yPos);
+pdf.text('Plan', 80, yPos);
+pdf.text('Estado', 110, yPos);
+pdf.text('Monto', 140, yPos);
+pdf.text('Próx. Venc.', 170, yPos);
+yPos += 7;
+pdf.line(15, yPos - 1, 200, yPos - 1);
+
+pdf.setFont(undefined, 'normal');
+pdf.setFontSize(8);
+let pageCounter = 1;
+
+clients.forEach((c, idx) => {
+if (yPos > pageHeight - 20) {
+pdf.addPage();
+yPos = 10;
+pageCounter++;
+pdf.setFont(undefined, 'bold');
+pdf.setFontSize(9);
+pdf.text(`Página ${pageCounter}`, pageWidth / 2, 5, { align: 'center' });
+}
+
+const st = getStatus(c);
+const status = st === 'paid' ? 'Al día' : st === 'pending' ? 'Pendiente' : 'Vencido';
+const name = `${c.name} ${c.lastname}`;
+
+pdf.setFont(undefined, 'normal');
+pdf.text(name.substring(0, 45), 15, yPos);
+pdf.text(c.plan, 80, yPos);
+pdf.text(status, 110, yPos);
+pdf.text(`$${c.amount.toLocaleString('es-AR')}`, 140, yPos);
+pdf.text(nextDue(c), 170, yPos);
+yPos += 6;
+});
+
+pdf.setFontSize(8);
+pdf.setFont(undefined, 'italic');
+pdf.text('GymControl - Panel de Pagos', pageWidth / 2, pageHeight - 5, { align: 'center' });
+
+pdf.save(`GymControl_Clientes_${new Date().toISOString().split('T')[0]}.pdf`);
+showToast('✅ Listado exportado');
+}
+
+function exportMonthlyReport() {
+const { jsPDF } = window.jspdf;
+const pdf = new jsPDF('p', 'mm', 'a4');
+const pageWidth = pdf.internal.pageSize.getWidth();
+let yPos = 15;
+
+pdf.setFontSize(18);
+pdf.setFont(undefined, 'bold');
+pdf.text('REPORTE MENSUAL', pageWidth / 2, yPos, { align: 'center' });
+yPos += 8;
+
+pdf.setFontSize(11);
+pdf.setFont(undefined, 'normal');
+pdf.text(`Mes: ${MONTHS[currentMonth]} ${currentYear}`, pageWidth / 2, yPos, { align: 'center' });
+yPos += 8;
+
+pdf.setFontSize(10);
+pdf.text(`Generado: ${new Date().toLocaleDateString('es-AR')}`, 15, yPos);
+yPos += 12;
+
+const paid = clients.filter(c => getStatus(c) === 'paid');
+const pending = clients.filter(c => getStatus(c) !== 'paid');
+const overdue = clients.filter(c => getStatus(c) === 'overdue');
+const income = paid.reduce((s, c) => s + c.amount, 0);
+const pendingAmt = pending.reduce((s, c) => s + c.amount, 0);
+
+pdf.setFont(undefined, 'bold');
+pdf.setFontSize(11);
+pdf.text('ESTADÍSTICAS GENERALES', 15, yPos);
+yPos += 8;
+
+pdf.setFont(undefined, 'normal');
+pdf.setFontSize(10);
+const stats = [
+`Total de Clientes: ${clients.length}`,
+`Clientes al día: ${paid.length}`,
+`Clientes pendientes: ${pending.length - overdue.length}`,
+`Clientes vencidos: ${overdue.length}`,
+`Ingresos cobrados: $${income.toLocaleString('es-AR')}`,
+`Ingresos pendientes: $${pendingAmt.toLocaleString('es-AR')}`,
+`Porcentaje de cobro: ${clients.length ? Math.round(paid.length / clients.length * 100) : 0}%`
+];
+
+stats.forEach(stat => {
+pdf.text(stat, 15, yPos);
+yPos += 7;
+});
+
+yPos += 5;
+
+pdf.setFont(undefined, 'bold');
+pdf.setFontSize(11);
+pdf.text('DISTRIBUCIÓN DE PLANES', 15, yPos);
+yPos += 8;
+
+pdf.setFont(undefined, 'normal');
+pdf.setFontSize(10);
+['Mensual', 'Trimestral', 'Anual'].forEach(plan => {
+const count = clients.filter(c => c.plan === plan).length;
+pdf.text(`${plan}: ${count} cliente${count !== 1 ? 's' : ''}`, 15, yPos);
+yPos += 6;
+});
+
+pdf.setFontSize(8);
+pdf.setFont(undefined, 'italic');
+pdf.text('GymControl - Panel de Pagos', pageWidth / 2, pdf.internal.pageSize.getHeight() - 5, { align: 'center' });
+
+pdf.save(`GymControl_Reporte_${MONTHS[currentMonth]}_${currentYear}.pdf`);
+showToast('✅ Reporte mensual exportado');
+}
+
+function exportGraphicsReport() {
+html2canvas(document.querySelector('.charts-container'), { scale: 2, backgroundColor: '#0d0d0f' }).then(canvas => {
+const { jsPDF } = window.jspdf;
+const pdf = new jsPDF('p', 'mm', 'a4');
+const pageWidth = pdf.internal.pageSize.getWidth();
+let yPos = 10;
+
+pdf.setFontSize(18);
+pdf.setFont(undefined, 'bold');
+pdf.text('REPORTE CON GRÁFICOS', pageWidth / 2, yPos, { align: 'center' });
+yPos += 12;
+
+pdf.setFontSize(10);
+pdf.setFont(undefined, 'normal');
+pdf.text(`${MONTHS[currentMonth]} ${currentYear}`, pageWidth / 2, yPos, { align: 'center' });
+yPos += 8;
+
+const imgData = canvas.toDataURL('image/png');
+const imgWidth = 190;
+const imgHeight = (canvas.height * imgWidth) / canvas.width;
+pdf.addImage(imgData, 'PNG', 10, yPos, imgWidth, imgHeight);
+
+pdf.setFontSize(8);
+pdf.setFont(undefined, 'italic');
+pdf.text('GymControl - Panel de Pagos', pageWidth / 2, pdf.internal.pageSize.getHeight() - 5, { align: 'center' });
+
+pdf.save(`GymControl_Graficos_${MONTHS[currentMonth]}_${currentYear}.pdf`);
+showToast('✅ Reporte con gráficos exportado');
+});
+}
+
+// ─── INIT ─────────────────────────────────────────────────────
+renderClients();
+renderWaBanner();
+</script>
+</body>
+</html>
